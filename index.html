@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archivo Lúcido</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Saira and Saira Condensed -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@300;400;700&family=Saira:wght@300;400;700&display=swap" rel="stylesheet">
+    
+    <!-- three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls para movimiento suave -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --color-bg: #0D0D0D;
+            --color-orange: #F15A24;
+            --color-beige: #E3D7C9;
+        }
+
+        /* Aplicando las fuentes base */
+        body {
+            font-family: 'Saira Condensed', sans-serif;
+            background-color: var(--color-bg);
+            color: var(--color-beige);
+            overflow: hidden; /* Evita el scroll de la página */
+        }
+
+        h1, h2, h3, h4, h5 {
+            font-family: 'Saira', sans-serif;
+        }
+
+        /* Contenedor de la escena 3D */
+        #scene-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* Overlay para la UI */
+        #ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            pointer-events: none; /* Permite click-through al canvas */
+        }
+
+        /* Efecto de niebla/viñeta */
+        #ui-overlay::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, rgba(13, 13, 13, 0) 50%, rgba(13, 13, 13, 1) 100%);
+            pointer-events: none;
+            z-index: 11;
+        }
+
+        /* Header y Footer */
+        header, footer {
+            width: 100%;
+            padding: 2rem;
+            z-index: 12;
+            pointer-events: auto; /* Permite interactuar con links */
+        }
+        
+        /* Aseguramos que los links sean interactuables */
+        a {
+            pointer-events: auto;
+            transition: color 0.3s ease;
+        }
+        a:hover {
+            color: var(--color-orange);
+        }
+
+        /* Pantalla de Carga */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--color-bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 1;
+            transition: opacity 1.5s ease-out;
+            font-family: 'Saira', sans-serif;
+            color: var(--color-beige);
+        }
+        #loading-screen.fade-out {
+            opacity: 0;
+        }
+
+        /* Poema Colectivo (Centro) */
+        #collective-reading {
+            z-index: 12;
+            text-align: center;
+            font-size: 1.25rem;
+            line-height: 1.5;
+            text-shadow: 0 0 10px rgba(227, 215, 201, 0.3);
+            transition: opacity 0.5s ease-in-out;
+            opacity: 0; /* Inicia oculto */
+        }
+        /* Clase para la animación de fade-in/out */
+        .poem-fade {
+            opacity: 1;
+        }
+
+        /* Tooltip de Interacción */
+        #tooltip {
+            position: absolute;
+            display: none;
+            padding: 0.5rem 1rem;
+            background-color: rgba(13, 13, 13, 0.8);
+            border: 1px solid var(--color-beige);
+            color: var(--color-beige);
+            border-radius: 8px;
+            font-family: 'Saira Condensed', sans-serif;
+            font-size: 0.9rem;
+            pointer-events: none; /* No interfiere con el raycaster */
+            z-index: 99;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Pantalla de Carga (Intro) -->
+    <div id="loading-screen">
+        <h2 class="text-2xl animate-pulse">EL ARCHIVO DESPIERTA...</h2>
+    </div>
+
+    <!-- Contenedor de la escena 3D -->
+    <div id="scene-container"></div>
+
+    <!-- Tooltip para hover -->
+    <div id="tooltip"></div>
+
+    <!-- Overlay de UI -->
+    <div id="ui-overlay">
+        <!-- Header: Título y Tono Curatorial -->
+        <header class="text-center md:text-left">
+            <h1 class="text-3xl md:text-4xl font-bold" style="color: var(--color-orange);">ARCHIVO LÚCIDO</h1>
+            <p class="text-sm md:text-base max-w-md mx-auto md:mx-0 mt-2">
+                Un ecosistema de voces que se reagrupan
+                <br>
+                persistiendo más allá de quienes las pronuncian.
+                <br>
+                <br>
+                Palabras que alguna vez vibraron,
+                <br>
+                siguen respirando en común.
+            </p>
+        </header>
+
+        <!-- Sección Central: Poema Colectivo -->
+        <div id="collective-reading">
+            <!-- El contenido se inyectará con JS -->
+        </div>
+
+        <!-- Footer: Créditos y Enlace de Retorno -->
+        <footer class="text-center text-xs z-20">
+            <p>Una conclusión atemporal.</p>
+            <a href="#" class="hover:text-orange-500" title="Volver a Encender a Todos">[ VOLVER A ENCENDER A TODOS ]</a>
+        </footer>
+    </div>
+
+    <script type="module">
+        let scene, camera, renderer, controls;
+        let points;
+        let raycaster, mouse;
+        
+        const tooltip = document.getElementById('tooltip');
+        const poemEl = document.getElementById('collective-reading');
+        const loadingScreen = document.getElementById('loading-screen');
+
+        // --- Simulación de Datos del Archivo ---
+        // Estos serían los "rumores" procesados
+        const rumorFragments = [
+            "fuego", "eco", "nosotros", "vuelve la voz", "silencio",
+            "sombra", "luz", "perdidos", "juntos", "memoria",
+            "ceniza", "amanecer", "nunca más", "espera", "aquí",
+            "fin", "principio", "agua", "desierto", "círculo"
+        ];
+
+        // --- Simulación de Poema IA ---
+        const poemLines = [
+            ["EL ECO", "DE LA VOZ", "PERDIDA"],
+            ["JUNTOS", "EN LA SOMBRA", "ESPERA"],
+            ["VUELVE", "EL AMANECER", "AQUÍ"],
+            ["MEMORIA", "DE CENIZA", "Y FUEGO"],
+            ["SILENCIO", "COMO", "PRINCIPIO"]
+        ];
+        let poemIndex = 0;
+
+        function updatePoem() {
+            poemEl.classList.remove('poem-fade');
+            
+            setTimeout(() => {
+                const lines = poemLines[poemIndex % poemLines.length];
+                poemEl.innerHTML = lines.join('<br>');
+                poemEl.classList.add('poem-fade');
+                poemIndex++;
+            }, 500); // Tiempo para fade-out
+        }
+
+        // --- Inicialización de 3D ---
+        function init() {
+            // Escena
+            scene = new THREE.Scene();
+
+            // Cámara
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 25; // Más cerca para ver los puntos
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('scene-container').appendChild(renderer.domElement);
+
+            // Controles de Cámara (Meditativos)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.03; // Movimiento muy suave
+            controls.enableZoom = true;
+            controls.enablePan = false;
+            controls.minDistance = 5;
+            controls.maxDistance = 50;
+            controls.autoRotate = true;
+            controls.autoRotateSpeed = 0.1; // Respiración lenta
+            controls.target.set(0, 0, 0);
+
+            // Raycaster para interacción
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            // Aumentamos el umbral para facilitar la selección de puntos
+            raycaster.params.Points.threshold = 0.5;
+
+            // --- Creación de la Constelación de Puntos ---
+            const numPoints = 5000;
+            const positions = new Float32Array(numPoints * 3);
+            const colors = new Float32Array(numPoints * 3);
+            const sizes = new Float32Array(numPoints);
+            const data = []; // Para guardar el texto de cada punto
+
+            const colorBeige = new THREE.Color(0xE3D7C9);
+            const colorOrange = new THREE.Color(0xF15A24);
+            const colorSoftBlue = new THREE.Color(0x5A8D_F1);
+
+            // Simulación de grupos de IA
+            const groups = [
+                { color: colorBeige, center: new THREE.Vector3(0, 0, 0), radius: 15 },
+                { color: colorOrange, center: new THREE.Vector3(15, 5, -10), radius: 10 },
+                { color: colorSoftBlue, center: new THREE.Vector3(-10, -5, 5), radius: 10 }
+            ];
+
+            for (let i = 0; i < numPoints; i++) {
+                const i3 = i * 3;
+                
+                // Elegir un grupo (simulando afinidad semántica)
+                const group = groups[i % groups.length];
+                
+                // Posición (agrupada)
+                const pos = new THREE.Vector3(
+                    (Math.random() - 0.5),
+                    (Math.random() - 0.5),
+                    (Math.random() - 0.5)
+                );
+                pos.normalize().multiplyScalar(Math.random() * group.radius).add(group.center);
+                
+                positions[i3] = pos.x;
+                positions[i3 + 1] = pos.y;
+                positions[i3 + 2] = pos.z;
+
+                // Color (basado en grupo)
+                group.color.toArray(colors, i3);
+
+                // Tamaño (aleatorio para variedad)
+                sizes[i] = Math.random() * 0.5 + 0.1;
+
+                // Dato asociado
+                data[i] = rumorFragments[i % rumorFragments.length];
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            // Guardamos los datos de texto en la geometría
+            geometry.userData.data = data; 
+
+            // Textura suave para los puntos
+            const texture = new THREE.CanvasTexture(createDotTexture());
+
+            // Material
+            const material = new THREE.PointsMaterial({
+                size: 0.5,
+                sizeAttenuation: true,
+                vertexColors: true,
+                map: texture,
+                transparent: true,
+                alphaTest: 0.1, // Evita bordes duros
+                opacity: 0.8
+            });
+
+            points = new THREE.Points(geometry, material);
+            scene.add(points);
+
+            // --- Event Listeners ---
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('pointermove', onPointerMove);
+
+            // Iniciar animación y UI
+            animate();
+            
+            // Ocultar pantalla de carga
+            setTimeout(() => {
+                loadingScreen.classList.add('fade-out');
+            }, 500);
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+                // Iniciar el poema IA después de la carga
+                updatePoem();
+                setInterval(updatePoem, 7000); // Actualiza el poema cada 7 segundos
+            }, 2000);
+        }
+
+        // Textura de punto suave
+        function createDotTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.2, 'rgba(255, 255, 255, 0.8)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 64, 64);
+            return canvas;
+        }
+
+        // --- Loop de Animación ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Respiración de los puntos
+            const time = Date.now() * 0.0001;
+            points.rotation.y = time * 0.1;
+            points.rotation.x = time * 0.05;
+
+            // Actualiza controles
+            controls.update();
+            
+            // Renderiza la escena
+            renderer.render(scene, camera);
+        }
+
+        // --- Manejadores de Eventos ---
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onPointerMove(event) {
+            // Normalizar coordenadas del mouse
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            // Actualizar raycaster
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(points);
+
+            if (intersects.length > 0) {
+                const intersection = intersects[0];
+                const index = intersection.index;
+                const text = points.geometry.userData.data[index];
+
+                // Mostrar Tooltip
+                tooltip.style.display = 'block';
+                tooltip.style.left = `${event.clientX + 15}px`;
+                tooltip.style.top = `${event.clientY}px`;
+                tooltip.textContent = text.toUpperCase();
+
+                // Simular sonido armónico en la consola
+                console.log(`[Audio Simulado] Tono armónico para: "${text}"`);
+                
+            } else {
+                // Ocultar Tooltip
+                tooltip.style.display = 'none';
+            }
+        }
+
+        // Iniciar todo
+        init();
+
+    </script>
+</body>
+</html>
